@@ -1,0 +1,44 @@
+name: Build Alucard Tab
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - name: Unzip and build
+        run: |
+          unzip -q AlucardBossTab.zip
+          cd AlucardBossTab
+          chmod +x gradlew
+          ./gradlew build --no-daemon
+      - name: Merge into the combined jar
+        run: |
+          set -e
+          BASE=AlucardBoss-2.jar
+          if [ ! -f "$BASE" ]; then echo "No $BASE in the repo, skipping merge"; exit 0; fi
+          TAB=$(ls AlucardBossTab/build/libs/alucardbosstab-*.jar | grep -v -e sources -e javadoc | head -n1)
+          rm -rf work tabx AlucardBoss.jar
+          mkdir work tabx
+          (cd work && unzip -q ../$BASE)
+          (cd tabx && unzip -q ../$TAB)
+          rm -rf work/com/alucardbosstab/client work/assets/alucardbosstab/particles work/assets/alucardbosstab/textures
+          cp -r tabx/com/alucardbosstab/client work/com/alucardbosstab/
+          cp tabx/com/alucardbosstab/ModParticles*.class work/com/alucardbosstab/
+          cp -r tabx/assets/alucardbosstab/. work/assets/alucardbosstab/
+          (cd work && zip -q -X ../AlucardBoss.jar META-INF/MANIFEST.MF && zip -q -X -r ../AlucardBoss.jar . -x META-INF/MANIFEST.MF)
+          unzip -tq AlucardBoss.jar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AlucardBoss-final
+          path: AlucardBoss.jar
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alucardbosstab-only
+          path: AlucardBossTab/build/libs/*.jar
